@@ -24,6 +24,9 @@ class Scene(BaseModel):
     trim_start: float=Field(default=0,ge=0)
     trim_end: float|None=Field(default=None,gt=0)
     asset: VideoAsset|None=None
+    sound_effect_path: str|None=None
+    sound_effect_volume: float=Field(default=0.55,ge=0,le=1)
+    sound_effect_offset: float=Field(default=0,ge=0,le=30)
 
     @model_validator(mode='after')
     def apply_trim_range(self):
