@@ -31,6 +31,12 @@ def register_routes(app):
         if Path(name).name!=name: return jsonify(error='Invalid name'),400
         p=cfg().workspace/'narration'/name
         return send_file(p,mimetype='audio/mpeg') if p.is_file() else (jsonify(error='Not found'),404)
+    @app.get('/api/media/preview/<name>')
+    def media_preview(name):
+        if Path(name).name!=name: return jsonify(error='Invalid name'),400
+        root=(cfg().workspace/'media').resolve(); p=(root/name).resolve()
+        if root not in p.parents or not p.is_file(): return jsonify(error='Not found'),404
+        return send_file(p,conditional=True)
     @app.post('/api/media/search')
     def search():
         d=request.get_json(silent=True) or {}; q=(d.get('query') or '').strip(); provider=d.get('provider','commons')
