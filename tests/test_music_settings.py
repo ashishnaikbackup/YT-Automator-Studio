@@ -40,3 +40,16 @@ def test_music_can_be_disabled():
     project = base_project(music_ducking=False, music_volume=0)
     assert project.music_ducking is False
     assert project.music_volume == 0
+
+
+def test_scene_sound_effect_defaults_and_bounds():
+    project = base_project()
+    scene = project.scenes[0]
+    assert scene.sound_effect_path is None
+    assert scene.sound_effect_volume == 0.55
+    assert scene.sound_effect_offset == 0
+    with pytest.raises(ValidationError):
+        base_project(scenes=[{
+            "id": "scene-1", "visual_query": "ocean", "duration": 5,
+            "sound_effect_volume": 1.2,
+        }])
