@@ -31,7 +31,7 @@ def build_word_captions(scenes, output: Path):
                     word_start=max(start,float(word["start"]))
                     word_end=max(word_start+0.01,float(word["end"]))
                     duration=max(1,round((word_end-word_start)*100))
-                    parts.append(f"{{\\\\k{duration}}}{_safe_word(word['text'])}")
+                    parts.append(f"{{\\k{duration}}}{_safe_word(word['text'])}")
                     previous=word_end
                 events.append(f"Dialogue: 0,{_ass_time(offset+start)},{_ass_time(offset+end)},Default,,0,0,0,,{' '.join(parts)}")
         offset += float(scene.duration)
