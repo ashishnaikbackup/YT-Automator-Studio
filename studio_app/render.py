@@ -18,35 +18,50 @@ def _filter_path(path):
 def render_project(project:Project,output:Path):
     missing=[s.id for s in project.scenes if not s.asset or not s.asset.local_path]
     if missing: raise RenderError('Download footage for every scene first: '+', '.join(missing))
-    total_duration=sum(s.duration for s in project.scenes)
+    total=sum(s.duration for s in project.scenes)
     args=[ffmpeg_path(),'-y']
     for scene in project.scenes: args += ['-i',scene.asset.local_path]
-    audio_indices={}; next_audio=len(project.scenes)
+    narration={}; next_input=len(project.scenes)
     for i,scene in enumerate(project.scenes):
         if scene.narration_audio_path:
-            audio_indices[i]=next_audio; args += ['-i',scene.narration_audio_path]; next_audio+=1
-    music_index=None
+            narration[i]=next_input; args += ['-i',scene.narration_audio_path]; next_input+=1
+    effects={}
+    for i,scene in enumerate(project.scenes):
+        if scene.sound_effect_path:
+            effects[i]=next_input; args += ['-i',scene.sound_effect_path]; next_input+=1
+    music=None
     if project.music_path:
-        music_index=next_audio; args += ['-stream_loop','-1','-i',project.music_path]
+        music=next_input; args += ['-stream_loop','-1','-i',project.music_path]
     filters=[]
     for i,scene in enumerate(project.scenes):
         filters.append(f'[{i}:v]trim=start={scene.trim_start}:duration={scene.duration},setpts=PTS-STARTPTS,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps={project.fps},setsar=1,format=yuv420p[v{i}]')
-        if i in audio_indices:
-            filters.append(f'[{audio_indices[i]}:a]atrim=duration={scene.duration},asetpts=PTS-STARTPTS,apad,atrim=duration={scene.duration},aresample=48000[a{i}]')
+        if i in narration:
+            filters.append(f'[{narration[i]}:a]atrim=duration={scene.duration},asetpts=PTS-STARTPTS,apad,atrim=duration={scene.duration},aresample=48000[a{i}]')
         else:
             filters.append(f'anullsrc=channel_layout=stereo:sample_rate=48000,atrim=duration={scene.duration}[a{i}]')
-    labels=''.join(f'[v{i}][a{i}]' for i in range(len(project.scenes)))
-    filters.append(f'{labels}concat=n={len(project.scenes)}:v=1:a=1[vbase][voice]')
+    pairs=''.join(f'[v{i}][a{i}]' for i in range(len(project.scenes)))
+    filters.append(f'{pairs}concat=n={len(project.scenes)}:v=1:a=1[vbase][voice]')
+    audio_inputs=['[voice]']
+    scene_offset=0.0
+    for i,scene in enumerate(project.scenes):
+        if i in effects:
+            delay=round((scene_offset+scene.sound_effect_offset)*1000)
+            filters.append(f'[{effects[i]}:a]aresample=48000,volume={scene.sound_effect_volume},adelay={delay}|{delay},apad,atrim=duration={total}[fx{i}]')
+            audio_inputs.append(f'[fx{i}]')
+        scene_offset+=scene.duration
     audio_label='[voice]'
-    if music_index is not None:
-        fade_out_start=max(0,total_duration-project.music_fade_out)
-        filters.append(f'[{music_index}:a]atrim=duration={total_duration},asetpts=PTS-STARTPTS,volume={project.music_volume},afade=t=in:st=0:d={project.music_fade_in},afade=t=out:st={fade_out_start}:d={project.music_fade_out},aresample=48000[music]')
+    if len(audio_inputs)>1:
+        filters.append(''.join(audio_inputs)+f'amix=inputs={len(audio_inputs)}:duration=first:dropout_transition=0,alimiter=limit=0.95[voicefx]')
+        audio_label='[voicefx]'
+    if music is not None:
+        fade_start=max(0,total-project.music_fade_out)
+        filters.append(f'[{music}:a]aresample=48000,atrim=duration={total},asetpts=PTS-STARTPTS,volume={project.music_volume},afade=t=in:st=0:d={project.music_fade_in},afade=t=out:st={fade_start}:d={project.music_fade_out}[music]')
         if project.music_ducking:
-            filters.append('[music][voice]sidechaincompress=threshold=0.025:ratio=8:attack=25:release=350[ducked]')
+            filters.append(f'[music]{audio_label}sidechaincompress=threshold=0.025:ratio=8:attack=25:release=350[ducked]')
             music_label='[ducked]'
         else:
             music_label='[music]'
-        filters.append(f'[voice]{music_label}amix=inputs=2:duration=first:dropout_transition=2,alimiter=limit=0.95[aout]')
+        filters.append(f'{audio_label}{music_label}amix=inputs=2:duration=first:dropout_transition=2,alimiter=limit=0.95[aout]')
         audio_label='[aout]'
     caption_file=output.with_suffix('.captions.ass')
     caption_count=build_word_captions(project.scenes,caption_file)
@@ -54,8 +69,8 @@ def render_project(project:Project,output:Path):
     if caption_count:
         filters.append(f'[vbase]subtitles=filename={_filter_path(caption_file)}[vout]')
         video_label='[vout]'
-    args+=['-filter_complex',';'.join(filters),'-map',video_label,'-map',audio_label,'-t',str(total_duration),'-c:v','libx264','-preset','veryfast','-crf','20','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart','-r',str(project.fps),str(output)]
+    args+=['-filter_complex',';'.join(filters),'-map',video_label,'-map',audio_label,'-t',str(total),'-c:v','libx264','-preset','veryfast','-crf','20','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart','-r',str(project.fps),str(output)]
     output.parent.mkdir(parents=True,exist_ok=True)
-    p=subprocess.run(args,capture_output=True,text=True,timeout=1800)
-    if p.returncode: raise RenderError(p.stderr[-3000:])
-    return {'path':str(output),'width':1080,'height':1920,'fps':project.fps,'video_codec':'h264','audio':'scene narration with optional background music, fades and sidechain ducking','duration':total_duration,'word_caption_events':caption_count,'caption_file':str(caption_file)}
+    proc=subprocess.run(args,capture_output=True,text=True,timeout=1800)
+    if proc.returncode: raise RenderError(proc.stderr[-3000:])
+    return {'path':str(output),'width':1080,'height':1920,'fps':project.fps,'video_codec':'h264','audio':'narration, timed sound effects and optional ducked background music','duration':total,'word_caption_events':caption_count,'caption_file':str(caption_file)}
