@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from typing import Literal
 
 class VideoAsset(BaseModel):
@@ -21,7 +21,18 @@ class Scene(BaseModel):
     narration_words_path: str|None=None
     visual_query: str
     duration: float=Field(gt=0,le=30)
+    trim_start: float=Field(default=0,ge=0)
+    trim_end: float|None=Field(default=None,gt=0)
     asset: VideoAsset|None=None
+
+    @model_validator(mode='after')
+    def apply_trim_range(self):
+        if self.trim_end is not None:
+            if self.trim_end <= self.trim_start: raise ValueError('Trim end must be greater than trim start')
+            selected_duration=self.trim_end-self.trim_start
+            if selected_duration > 30: raise ValueError('Selected clip duration cannot exceed 30 seconds')
+            self.duration=selected_duration
+        return self
 
 class Project(BaseModel):
     title: str=Field(min_length=1,max_length=120)
