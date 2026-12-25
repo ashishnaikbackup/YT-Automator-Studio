@@ -7,8 +7,8 @@
 4. Search real moving footage; inspect preview, duration, creator, source, and license.
 5. Select alternate shots and trim points for each scene.
 6. Generate narration and align captions to the actual speech waveform.
-7. Add music and sound effects on a separate audio mix with ducking and fades.
-8. Render a 1080x1920 H.264/AAC MP4 and a rights/attribution manifest.
+7. Add music and scene-timed sound effects with volume controls, ducking, and fades.
+8. Render a 1080x1920 H.264/AAC MP4, decode-check the export, and write a source/attribution manifest.
 9. Run automated technical checks, then human-watch the full export.
 
 ## Quality gates
@@ -21,4 +21,4 @@
 - Validate frame size, frame rate, codecs, duration, and playback before release.
 
 ## Current implementation boundary
-This commit establishes the video asset model, two search adapters, bounded downloads, media probing, a scene model, and a basic silent vertical MP4 renderer. It is an engineering milestone, not a finished Shorts creator. The next milestones are preview/review UI, voiceover, speech-aligned captions, music/SFX, and end-to-end validation.
+The current foundation includes video search/download, scene review and trimming, neural narration with provider word timings, caption burn-in, background music with fades/ducking, scene-timed sound effects, export decode validation, and a source attribution manifest. Motion graphics/transitions, research/script tooling, render progress/cancellation/recovery, broader integration tests, and real Windows playback validation remain release gates.
