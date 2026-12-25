@@ -19,4 +19,4 @@ def test_ass_captions_use_word_timing_and_scene_offsets(tmp_path):
     assert count==1
     assert "0:00:00.00" in content
     assert "0:00:00.95" in content
-    assert r"{\\k40}Hello" in content
+    assert r"{\k40}Hello" in content
