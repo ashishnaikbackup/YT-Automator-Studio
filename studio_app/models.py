@@ -18,6 +18,7 @@ class Scene(BaseModel):
     id: str
     narration: str=''
     narration_audio_path: str|None=None
+    narration_words_path: str|None=None
     visual_query: str
     duration: float=Field(gt=0,le=30)
     asset: VideoAsset|None=None
