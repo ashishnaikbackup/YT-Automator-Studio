@@ -17,12 +17,18 @@ def render_project(project:Project,output:Path):
     args=[ffmpeg_path(),'-y']
     for scene in project.scenes:
         args += ['-i', scene.asset.local_path]
-        if scene.narration_audio_path: args += ['-i', scene.narration_audio_path]
+    audio_indices={}
+    next_audio=len(project.scenes)
+    for i,scene in enumerate(project.scenes):
+        if scene.narration_audio_path:
+            audio_indices[i]=next_audio
+            args += ['-i', scene.narration_audio_path]
+            next_audio += 1
     filters=[]
     for i,scene in enumerate(project.scenes):
-        filters.append(f'[{2*i}:v]trim=duration={scene.duration},setpts=PTS-STARTPTS,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps={project.fps},setsar=1,format=yuv420p[v{i}]')
-        if scene.narration_audio_path:
-            filters.append(f'[{2*i+1}:a]atrim=duration={scene.duration},asetpts=PTS-STARTPTS,apad,atrim=duration={scene.duration},aresample=48000[a{i}]')
+        filters.append(f'[{i}:v]trim=duration={scene.duration},setpts=PTS-STARTPTS,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps={project.fps},setsar=1,format=yuv420p[v{i}]')
+        if i in audio_indices:
+            filters.append(f'[{audio_indices[i]}:a]atrim=duration={scene.duration},asetpts=PTS-STARTPTS,apad,atrim=duration={scene.duration},aresample=48000[a{i}]')
         else:
             filters.append(f'anullsrc=channel_layout=stereo:sample_rate=48000,atrim=duration={scene.duration}[a{i}]')
     labels=''.join(f'[v{i}][a{i}]' for i in range(len(project.scenes)))
