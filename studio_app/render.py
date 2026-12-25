@@ -14,14 +14,21 @@ def ffmpeg_path():
 def render_project(project:Project,output:Path):
     missing=[s.id for s in project.scenes if not s.asset or not s.asset.local_path]
     if missing: raise RenderError('Download footage for every scene first: '+', '.join(missing))
-    args=[ffmpeg_path(),'-y']; filters=[]
-    for scene in project.scenes: args+=['-i',scene.asset.local_path]
+    args=[ffmpeg_path(),'-y']
+    for scene in project.scenes:
+        args += ['-i', scene.asset.local_path]
+        if scene.narration_audio_path: args += ['-i', scene.narration_audio_path]
+    filters=[]
     for i,scene in enumerate(project.scenes):
-        filters.append(f'[{i}:v]trim=duration={scene.duration},setpts=PTS-STARTPTS,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps={project.fps},setsar=1,format=yuv420p[v{i}]')
-    labels=''.join(f'[v{i}]' for i in range(len(project.scenes)))
-    filters.append(f'{labels}concat=n={len(project.scenes)}:v=1:a=0[vout]')
-    args+=['-filter_complex',';'.join(filters),'-map','[vout]','-an','-c:v','libx264','-preset','veryfast','-crf','20','-pix_fmt','yuv420p','-movflags','+faststart','-r',str(project.fps),str(output)]
+        filters.append(f'[{2*i}:v]trim=duration={scene.duration},setpts=PTS-STARTPTS,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps={project.fps},setsar=1,format=yuv420p[v{i}]')
+        if scene.narration_audio_path:
+            filters.append(f'[{2*i+1}:a]atrim=duration={scene.duration},asetpts=PTS-STARTPTS,apad,atrim=duration={scene.duration},aresample=48000[a{i}]')
+        else:
+            filters.append(f'anullsrc=channel_layout=stereo:sample_rate=48000,atrim=duration={scene.duration}[a{i}]')
+    labels=''.join(f'[v{i}][a{i}]' for i in range(len(project.scenes)))
+    filters.append(f'{labels}concat=n={len(project.scenes)}:v=1:a=1[vout][aout]')
+    args+=['-filter_complex',';'.join(filters),'-map','[vout]','-map','[aout]','-c:v','libx264','-preset','veryfast','-crf','20','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart','-r',str(project.fps),str(output)]
     output.parent.mkdir(parents=True,exist_ok=True)
     p=subprocess.run(args,capture_output=True,text=True,timeout=1800)
-    if p.returncode: raise RenderError(p.stderr[-2000:])
-    return {'path':str(output),'width':1080,'height':1920,'fps':project.fps,'video_codec':'h264','audio':'silent draft; narration and mix are future milestones'}
+    if p.returncode: raise RenderError(p.stderr[-3000:])
+    return {'path':str(output),'width':1080,'height':1920,'fps':project.fps,'video_codec':'h264','audio':'scene narration where generated; silence for scenes without narration'}
