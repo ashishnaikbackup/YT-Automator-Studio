@@ -26,7 +26,7 @@ def render_project(project:Project,output:Path):
             audio_indices[i]=next_audio; args += ['-i',scene.narration_audio_path]; next_audio+=1
     filters=[]
     for i,scene in enumerate(project.scenes):
-        filters.append(f'[{i}:v]trim=duration={scene.duration},setpts=PTS-STARTPTS,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps={project.fps},setsar=1,format=yuv420p[v{i}]')
+        filters.append(f'[{i}:v]trim=start={scene.trim_start}:duration={scene.duration},setpts=PTS-STARTPTS,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps={project.fps},setsar=1,format=yuv420p[v{i}]')
         if i in audio_indices:
             filters.append(f'[{audio_indices[i]}:a]atrim=duration={scene.duration},asetpts=PTS-STARTPTS,apad,atrim=duration={scene.duration},aresample=48000[a{i}]')
         else:
