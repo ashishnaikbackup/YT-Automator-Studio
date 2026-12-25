@@ -1,6 +1,5 @@
 Flask>=3.0,<4
-requests>=2.32,<3
-python-dotenv>=1.0,<2
-imageio-ffmpeg>=0.6,<1
-edge-tts>=7.2,<8
+requests>=2.31,<3
+pydantic>=2.7,<3
 pytest>=8,<9
+python-dotenv>=1,<2

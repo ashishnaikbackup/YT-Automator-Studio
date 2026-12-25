@@ -1,0 +1,59 @@
+import uuid
+from pathlib import Path
+from flask import jsonify,request,send_file
+from pydantic import ValidationError
+from .models import Project,VideoAsset
+from .providers import PixabayVideos,CommonsVideos,ProviderError
+from .media import download_asset,safe_name,probe
+from .render import render_project,RenderError
+
+def register_routes(app):
+    def cfg(): return app.extensions['studio_settings']
+    @app.get('/')
+    def home(): return send_file(cfg().root/'web'/'studio.html')
+    @app.get('/api/health')
+    def health(): return jsonify({'status':'ok','stage':'video-first-foundation'})
+    @app.post('/api/media/search')
+    def search():
+        d=request.get_json(silent=True) or {}; q=(d.get('query') or '').strip(); provider=d.get('provider','commons')
+        if not q or len(q)>160: return jsonify(error='Enter a search phrase of 1–160 characters'),400
+        try:
+            items=PixabayVideos(cfg().pixabay_key).search(q) if provider=='pixabay' else CommonsVideos().search(q) if provider=='commons' else None
+            if items is None: return jsonify(error='Unknown provider'),400
+            return jsonify(items=[x.model_dump() for x in items])
+        except ProviderError as e: return jsonify(error=str(e)),400
+        except Exception as e: return jsonify(error='Provider search failed: '+str(e)),502
+    @app.post('/api/media/download')
+    def download():
+        d=request.get_json(silent=True) or {}
+        try: asset=VideoAsset.model_validate(d.get('asset'))
+        except ValidationError as e: return jsonify(error=e.errors(include_url=False)),400
+        dest=cfg().workspace/'media'/(safe_name(asset.provider+'_'+asset.provider_id)+'.mp4')
+        try:
+            if not dest.exists(): download_asset(asset,dest,cfg().max_asset_mb*1024*1024)
+            details=probe(dest)
+            asset.local_path=str(dest)
+            return jsonify(asset=asset.model_dump(),probe=details)
+        except Exception as e:
+            dest.unlink(missing_ok=True)
+            return jsonify(error=str(e)),422
+    @app.post('/api/project/render')
+    def render():
+        d=request.get_json(silent=True) or {}
+        try: project=Project.model_validate(d.get('project'))
+        except ValidationError as e: return jsonify(error=e.errors(include_url=False)),400
+        # Only permit files downloaded into this app's own media directory.
+        media_root=(cfg().workspace/'media').resolve()
+        for scene in project.scenes:
+            if not scene.asset or not scene.asset.local_path: return jsonify(error='Every scene needs downloaded footage'),400
+            p=Path(scene.asset.local_path).resolve()
+            if media_root not in p.parents or not p.is_file(): return jsonify(error='Scene file is outside the local media library'),400
+        name=uuid.uuid4().hex[:12]+'_short.mp4'; out=cfg().exports/name
+        try: meta=render_project(project,out); return jsonify(status='complete',download_url='/api/exports/'+name,metadata=meta)
+        except RenderError as e: return jsonify(error=str(e)),400
+        except Exception as e: return jsonify(error=str(e)),500
+    @app.get('/api/exports/<name>')
+    def export(name):
+        if Path(name).name!=name: return jsonify(error='Invalid name'),400
+        p=cfg().exports/name
+        return send_file(p,as_attachment=True) if p.is_file() else (jsonify(error='Not found'),404)
