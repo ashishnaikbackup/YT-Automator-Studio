@@ -14,15 +14,20 @@ def test_narration_rejects_unsupported_rate(tmp_path):
     with pytest.raises(NarrationError, match="speech rate"):
         generate_narration("Hello", next(iter(VOICES)), tmp_path / "voice.mp3", "+99%")
 
-def test_narration_generates_audio_with_client_stub(tmp_path, monkeypatch):
+def test_narration_captures_word_boundaries(tmp_path, monkeypatch):
     import studio_app.narration as module
     class FakeCommunicate:
         def __init__(self, text, voice, rate):
             assert text == "Hello world"
             assert voice == "en-US-AriaNeural"
-        async def save(self, path):
-            Path(path).write_bytes(b"x" * 1500)
+        async def stream(self):
+            yield {"type":"audio","data":b"x"*1500}
+            yield {"type":"WordBoundary","data":{"text":"Hello","offset":0,"duration":4_000_000}}
+            yield {"type":"WordBoundary","data":{"text":"world","offset":4_500_000,"duration":5_000_000}}
     monkeypatch.setattr(module.edge_tts, "Communicate", FakeCommunicate)
     target=tmp_path / "voice.mp3"
-    assert generate_narration(" Hello   world ", "en-US-AriaNeural", target) == target
-    assert target.stat().st_size == 1500
+    result=generate_narration(" Hello   world ", "en-US-AriaNeural", target)
+    assert result["audio_path"] == target
+    assert result["words"][0] == {"text":"Hello","start":0.0,"end":0.4}
+    assert result["words"][1] == {"text":"world","start":0.45,"end":0.95}
+    assert result["words_path"].is_file()
