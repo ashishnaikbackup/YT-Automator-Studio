@@ -3,9 +3,9 @@
 A local-first YouTube Shorts production studio designed around real moving video footage, scene-based editing, and low-cost tools.
 
 ## Current status
-The repository now contains a new video-first backend foundation, initial Pixabay and Wikimedia Commons video search adapters, bounded downloads, a basic footage review page, scene data models, and a vertical MP4 renderer with optional per-scene neural narration. Generate speech with Edge's hosted neural voices (internet required; no API key or local model), capture provider-supplied word-boundary timings, preview each scene's audio, and burn timed karaoke-style captions into the rendered MP4. Scenes without generated narration remain silent. This is still an early production foundation, not the completed Shorts studio.
+The repository now contains a new video-first backend foundation, initial Pixabay and Wikimedia Commons video search adapters, bounded downloads, a basic footage review page, scene data models, and a vertical MP4 renderer with optional per-scene neural narration and background music with volume control, fades, and narration ducking. Generate speech with Edge's hosted neural voices (internet required; no API key or local model), capture provider-supplied word-boundary timings, preview each scene's audio, and burn timed karaoke-style captions into the rendered MP4. Scenes without generated narration remain silent. This is still an early production foundation, not the completed Shorts studio.
 
-Still required before release: source-backed research and script generation, caption style controls and validation across multiple voices/languages, scene-level trim controls, transitions and motion graphics, music/SFX mixing and ducking, render progress/cancellation, attribution manifest export, and end-to-end quality checks.
+Still required before release: source-backed research and script generation, caption style controls and validation across multiple voices/languages, scene-level trim controls, transitions and motion graphics, sound-effect tracks, render progress/cancellation, attribution manifest export, and end-to-end quality checks.
 
 ## Windows setup (when ready to test)
 - Windows 10/11 64-bit
