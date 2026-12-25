@@ -99,7 +99,7 @@ def register_routes(app):
                 a=Path(scene.narration_audio_path).resolve()
                 if narration_root not in a.parents or not a.is_file(): return jsonify(error='Narration file is outside the local narration library'),400
         name=uuid.uuid4().hex[:12]+'_short.mp4'; out=cfg().exports/name
-        try: meta=render_project(project,out); return jsonify(status='complete',download_url='/api/exports/'+name,metadata=meta)
+        try: meta=render_project(project,out); return jsonify(status='complete',download_url='/api/exports/'+name,manifest_download_url='/api/exports/'+out.with_suffix('.sources.json').name,metadata=meta)
         except RenderError as e: return jsonify(error=str(e)),400
         except Exception as e: return jsonify(error=str(e)),500
     @app.get('/api/exports/<name>')
