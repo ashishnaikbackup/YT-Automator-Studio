@@ -14,7 +14,7 @@ class NarrationError(RuntimeError):
     pass
 
 def generate_narration(text: str, voice: str, output: Path, rate: str = "+0%"):
-    text = re.sub(r"\\s+", " ", text).strip()
+    text = re.sub(r"\s+", " ", text).strip()
     if not text or len(text) > 5000:
         raise NarrationError("Narration must contain 1–5000 characters.")
     if voice not in VOICES:
