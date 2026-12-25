@@ -23,8 +23,8 @@ def register_routes(app):
         if not isinstance(text,str) or not isinstance(voice,str): return jsonify(error='Text and voice must be strings'),400
         name=uuid.uuid4().hex+'.mp3'; dest=cfg().workspace/'narration'/name
         try:
-            generate_narration(text,voice,dest,d.get('rate','+0%'))
-            return jsonify(audio_path=str(dest),voice=voice,download_url='/api/narration/audio/'+name)
+            result=generate_narration(text,voice,dest,d.get('rate','+0%'))
+            return jsonify(audio_path=str(dest),words_path=str(dest.with_suffix('.words.json')),word_count=len(result['words']),voice=voice,download_url='/api/narration/audio/'+name)
         except NarrationError as e: return jsonify(error=str(e)),422
     @app.get('/api/narration/audio/<name>')
     def narration_audio(name):
