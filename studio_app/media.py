@@ -1,8 +1,11 @@
-import re, requests, subprocess, json
+import re, requests, subprocess
 from pathlib import Path
 from urllib.parse import urlparse
 from .models import VideoAsset
 ALLOWED={'pixabay.com','cdn.pixabay.com','upload.wikimedia.org','commons.wikimedia.org'}
+def ffmpeg_path():
+    import imageio_ffmpeg
+    return imageio_ffmpeg.get_ffmpeg_exe()
 def safe_name(s): return (re.sub(r'[^a-zA-Z0-9_-]+','_',s).strip('_') or 'asset')[:80]
 def download_asset(asset:VideoAsset,dest:Path,max_bytes:int):
     host=urlparse(asset.download_url).hostname or ''
@@ -23,6 +26,7 @@ def download_asset(asset:VideoAsset,dest:Path,max_bytes:int):
         tmp.replace(dest); return dest
     except Exception: tmp.unlink(missing_ok=True); raise
 def probe(path:Path):
-    proc=subprocess.run(['ffprobe','-v','error','-show_entries','format=duration:stream=codec_type,width,height','-of','json',str(path)],capture_output=True,text=True,timeout=30)
-    if proc.returncode: raise RuntimeError('ffprobe could not validate this media file')
-    return json.loads(proc.stdout)
+    # Decode a short sample using the bundled FFmpeg binary. This avoids requiring a separate ffprobe install.
+    proc=subprocess.run([ffmpeg_path(),'-v','error','-i',str(path),'-t','2','-f','null','-'],capture_output=True,text=True,timeout=45)
+    if proc.returncode: raise RuntimeError('Downloaded file failed video decoding: '+proc.stderr[-500:])
+    return {'validated':True,'sampled_seconds':2}
