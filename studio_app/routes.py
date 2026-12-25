@@ -31,6 +31,24 @@ def register_routes(app):
         if Path(name).name!=name: return jsonify(error='Invalid name'),400
         p=cfg().workspace/'narration'/name
         return send_file(p,mimetype='audio/mpeg') if p.is_file() else (jsonify(error='Not found'),404)
+    @app.post('/api/audio/upload')
+    def audio_upload():
+        uploaded=request.files.get('audio')
+        if not uploaded or not uploaded.filename: return jsonify(error='Choose an audio file'),400
+        suffix=Path(uploaded.filename).suffix.lower()
+        if suffix not in {'.mp3','.wav','.m4a','.aac','.ogg','.flac'}: return jsonify(error='Supported audio formats: MP3, WAV, M4A, AAC, OGG and FLAC'),400
+        folder=cfg().workspace/'audio'; folder.mkdir(parents=True,exist_ok=True)
+        name=uuid.uuid4().hex+suffix; target=folder/name
+        uploaded.save(target)
+        if target.stat().st_size>25*1024*1024:
+            target.unlink(missing_ok=True); return jsonify(error='Audio file must be 25 MB or smaller'),413
+        return jsonify(audio_path=str(target),preview_url='/api/audio/preview/'+name)
+    @app.get('/api/audio/preview/<name>')
+    def audio_preview(name):
+        if Path(name).name!=name: return jsonify(error='Invalid name'),400
+        root=(cfg().workspace/'audio').resolve(); p=(root/name).resolve()
+        if root not in p.parents or not p.is_file(): return jsonify(error='Not found'),404
+        return send_file(p,conditional=True)
     @app.get('/api/media/preview/<name>')
     def media_preview(name):
         if Path(name).name!=name: return jsonify(error='Invalid name'),400
@@ -66,6 +84,10 @@ def register_routes(app):
         except ValidationError as e: return jsonify(error=e.errors(include_url=False)),400
         media_root=(cfg().workspace/'media').resolve()
         narration_root=(cfg().workspace/'narration').resolve()
+        audio_root=(cfg().workspace/'audio').resolve()
+        if project.music_path:
+            music=Path(project.music_path).resolve()
+            if audio_root not in music.parents or not music.is_file(): return jsonify(error='Music file is outside the local audio library'),400
         for scene in project.scenes:
             if not scene.asset or not scene.asset.local_path: return jsonify(error='Every scene needs downloaded footage'),400
             p=Path(scene.asset.local_path).resolve()
