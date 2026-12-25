@@ -5,6 +5,7 @@ from pydantic import ValidationError
 from .models import Project,VideoAsset
 from .providers import PixabayVideos,CommonsVideos,ProviderError
 from .media import download_asset,safe_name,probe
+from .narration import generate_narration,NarrationError,VOICES
 from .render import render_project,RenderError
 
 def register_routes(app):
@@ -12,7 +13,24 @@ def register_routes(app):
     @app.get('/')
     def home(): return send_file(cfg().root/'web'/'studio.html')
     @app.get('/api/health')
-    def health(): return jsonify({'status':'ok','stage':'video-first-foundation'})
+    def health(): return jsonify({'status':'ok','stage':'narration-enabled-foundation'})
+    @app.get('/api/narration/voices')
+    def voices(): return jsonify(voices=sorted(VOICES))
+    @app.post('/api/narration/generate')
+    def narration():
+        d=request.get_json(silent=True) or {}
+        text=d.get('text',''); voice=d.get('voice','en-US-AriaNeural')
+        if not isinstance(text,str) or not isinstance(voice,str): return jsonify(error='Text and voice must be strings'),400
+        name=uuid.uuid4().hex+'.mp3'; dest=cfg().workspace/'narration'/name
+        try:
+            generate_narration(text,voice,dest,d.get('rate','+0%'))
+            return jsonify(audio_path=str(dest),voice=voice,download_url='/api/narration/audio/'+name)
+        except NarrationError as e: return jsonify(error=str(e)),422
+    @app.get('/api/narration/audio/<name>')
+    def narration_audio(name):
+        if Path(name).name!=name: return jsonify(error='Invalid name'),400
+        p=cfg().workspace/'narration'/name
+        return send_file(p,mimetype='audio/mpeg') if p.is_file() else (jsonify(error='Not found'),404)
     @app.post('/api/media/search')
     def search():
         d=request.get_json(silent=True) or {}; q=(d.get('query') or '').strip(); provider=d.get('provider','commons')
@@ -31,23 +49,24 @@ def register_routes(app):
         dest=cfg().workspace/'media'/(safe_name(asset.provider+'_'+asset.provider_id)+'.mp4')
         try:
             if not dest.exists(): download_asset(asset,dest,cfg().max_asset_mb*1024*1024)
-            details=probe(dest)
-            asset.local_path=str(dest)
+            details=probe(dest); asset.local_path=str(dest)
             return jsonify(asset=asset.model_dump(),probe=details)
         except Exception as e:
-            dest.unlink(missing_ok=True)
-            return jsonify(error=str(e)),422
+            dest.unlink(missing_ok=True); return jsonify(error=str(e)),422
     @app.post('/api/project/render')
     def render():
         d=request.get_json(silent=True) or {}
         try: project=Project.model_validate(d.get('project'))
         except ValidationError as e: return jsonify(error=e.errors(include_url=False)),400
-        # Only permit files downloaded into this app's own media directory.
         media_root=(cfg().workspace/'media').resolve()
+        narration_root=(cfg().workspace/'narration').resolve()
         for scene in project.scenes:
             if not scene.asset or not scene.asset.local_path: return jsonify(error='Every scene needs downloaded footage'),400
             p=Path(scene.asset.local_path).resolve()
             if media_root not in p.parents or not p.is_file(): return jsonify(error='Scene file is outside the local media library'),400
+            if scene.narration_audio_path:
+                a=Path(scene.narration_audio_path).resolve()
+                if narration_root not in a.parents or not a.is_file(): return jsonify(error='Narration file is outside the local narration library'),400
         name=uuid.uuid4().hex[:12]+'_short.mp4'; out=cfg().exports/name
         try: meta=render_project(project,out); return jsonify(status='complete',download_url='/api/exports/'+name,metadata=meta)
         except RenderError as e: return jsonify(error=str(e)),400
