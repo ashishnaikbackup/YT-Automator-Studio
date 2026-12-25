@@ -3,16 +3,16 @@
 A local-first YouTube Shorts production studio designed around real moving video footage, scene-based editing, and low-cost tools.
 
 ## Current status
-The repository now contains a new video-first backend foundation, initial Pixabay and Wikimedia Commons video search adapters, bounded downloads, a basic footage review page, scene data models, and a vertical MP4 draft renderer. The first render is a **silent draft**. This is not yet the completed Shorts production studio.
+The repository now contains a new video-first backend foundation, initial Pixabay and Wikimedia Commons video search adapters, bounded downloads, a basic footage review page, scene data models, and a vertical MP4 renderer with optional per-scene neural narration. Generate speech with Edge's hosted neural voices (internet required; no API key or local model), preview each scene's audio, and mix narration into the rendered MP4. Scenes without generated narration remain silent. This is still an early production foundation, not the completed Shorts studio.
 
-Still required before release: researched script generation, natural narration, speech-aligned captions, scene-level trim controls, transitions, music/SFX mixing, audio ducking, render progress/cancellation, attribution manifest export, and end-to-end quality checks.
+Still required before release: source-backed research and script generation, word-level speech alignment and animated captions, scene-level trim controls, transitions and motion graphics, music/SFX mixing and ducking, render progress/cancellation, attribution manifest export, and end-to-end quality checks.
 
 ## Windows setup (when ready to test)
 - Windows 10/11 64-bit
 - Python 3.11+
 - Internet connection
 
-Run `run_windows.bat`. It creates a virtual environment, installs the dependencies, and starts the app at http://127.0.0.1:5050. No Ollama or CUDA installation is required for the current milestone. The bundled `imageio-ffmpeg` package supplies the FFmpeg executable used by the renderer.
+Run `run_windows.bat`. It creates a virtual environment, installs the dependencies, and starts the app at http://127.0.0.1:5050. No Ollama or CUDA installation is required for the current milestone. Neural narration uses Microsoft's Edge TTS service and therefore requires an internet connection; voice availability and service terms may change. The bundled `imageio-ffmpeg` package supplies the FFmpeg executable used by the renderer.
 
 Wikimedia Commons search is keyless. Pixabay video search requires a free API key in `.env` as `PIXABAY_API_KEY=...`.
 
