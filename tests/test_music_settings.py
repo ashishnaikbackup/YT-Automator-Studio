@@ -1,0 +1,42 @@
+import pytest
+from pydantic import ValidationError
+from studio_app.models import Project
+
+
+def base_project(**overrides):
+    data = {
+        "title": "Test Short",
+        "scenes": [{
+            "id": "scene-1",
+            "visual_query": "ocean",
+            "duration": 5,
+        }],
+    }
+    data.update(overrides)
+    return Project.model_validate(data)
+
+
+def test_music_defaults_are_safe_and_subtle():
+    project = base_project()
+    assert project.music_path is None
+    assert project.music_volume == 0.22
+    assert project.music_ducking is True
+
+
+@pytest.mark.parametrize("volume", [-0.1, 1.1])
+def test_music_volume_must_be_between_zero_and_one(volume):
+    with pytest.raises(ValidationError):
+        base_project(music_volume=volume)
+
+
+def test_music_fade_durations_are_bounded():
+    with pytest.raises(ValidationError):
+        base_project(music_fade_in=11)
+    with pytest.raises(ValidationError):
+        base_project(music_fade_out=-1)
+
+
+def test_music_can_be_disabled():
+    project = base_project(music_ducking=False, music_volume=0)
+    assert project.music_ducking is False
+    assert project.music_volume == 0
