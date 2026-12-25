@@ -41,6 +41,11 @@ class Project(BaseModel):
     height: Literal[1920]=1920
     fps: Literal[30,60]=30
     scenes: list[Scene]=Field(min_length=1,max_length=60)
+    music_path: str|None=None
+    music_volume: float=Field(default=0.22,ge=0,le=1)
+    music_fade_in: float=Field(default=1.5,ge=0,le=10)
+    music_fade_out: float=Field(default=2.0,ge=0,le=10)
+    music_ducking: bool=True
     @field_validator('title')
     @classmethod
     def clean_title(cls,value): return value.strip()
