@@ -92,6 +92,9 @@ def register_routes(app):
             if not scene.asset or not scene.asset.local_path: return jsonify(error='Every scene needs downloaded footage'),400
             p=Path(scene.asset.local_path).resolve()
             if media_root not in p.parents or not p.is_file(): return jsonify(error='Scene file is outside the local media library'),400
+            if scene.sound_effect_path:
+                fx=Path(scene.sound_effect_path).resolve()
+                if audio_root not in fx.parents or not fx.is_file(): return jsonify(error='Sound effect file is outside the local audio library'),400
             if scene.narration_audio_path:
                 a=Path(scene.narration_audio_path).resolve()
                 if narration_root not in a.parents or not a.is_file(): return jsonify(error='Narration file is outside the local narration library'),400
