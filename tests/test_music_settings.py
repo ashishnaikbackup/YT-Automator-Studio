@@ -69,3 +69,13 @@ def test_sound_effect_offset_is_checked_against_trimmed_scene_duration():
             "id": "scene-1", "visual_query": "ocean", "duration": 10,
             "trim_start": 2, "trim_end": 6, "sound_effect_offset": 4,
         }])
+
+
+def test_scene_title_overlay_is_optional_and_limited():
+    project = base_project()
+    assert project.scenes[0].title_overlay == ""
+    with pytest.raises(ValidationError):
+        base_project(scenes=[{
+            "id": "scene-1", "visual_query": "ocean", "duration": 5,
+            "title_overlay": "x" * 81,
+        }])
