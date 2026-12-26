@@ -35,7 +35,10 @@ def render_project(project:Project,output:Path):
         music=next_input; args += ['-stream_loop','-1','-i',project.music_path]
     filters=[]
     for i,scene in enumerate(project.scenes):
-        filters.append(f'[{i}:v]trim=start={scene.trim_start}:duration={scene.duration},setpts=PTS-STARTPTS,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps={project.fps},setsar=1,format=yuv420p[v{i}]')
+        video_chain=f'trim=start={scene.trim_start}:duration={scene.duration},setpts=PTS-STARTPTS,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps={project.fps},setsar=1,format=yuv420p'
+        if i > 0 and scene.transition_in == 'fade':
+            video_chain += ',fade=t=in:st=0:d=0.35:color=black'
+        filters.append(f'[{i}:v]{video_chain}[v{i}]')
         if i in narration:
             filters.append(f'[{narration[i]}:a]atrim=duration={scene.duration},asetpts=PTS-STARTPTS,apad,atrim=duration={scene.duration},aresample=48000[a{i}]')
         else:
