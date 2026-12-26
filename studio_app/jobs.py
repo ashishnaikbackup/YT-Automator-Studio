@@ -13,6 +13,7 @@ class RenderJobManager:
     def __init__(self, workspace: Path, exports: Path):
         self.workspace = Path(workspace)
         self.exports = Path(exports)
+        self.exports.mkdir(parents=True, exist_ok=True)
         self.records = self.workspace / "render_jobs"
         self.records.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
