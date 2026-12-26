@@ -47,7 +47,8 @@ def render_project(project:Project,output:Path):
     for i,scene in enumerate(project.scenes):
         if i in effects:
             delay=round((scene_offset+scene.sound_effect_offset)*1000)
-            filters.append(f'[{effects[i]}:a]aresample=48000,volume={scene.sound_effect_volume},adelay={delay}|{delay},apad,atrim=duration={total}[fx{i}]')
+            effect_duration=max(0.01,scene.duration-scene.sound_effect_offset)
+            filters.append(f'[{effects[i]}:a]aresample=48000,atrim=duration={effect_duration},asetpts=PTS-STARTPTS,volume={scene.sound_effect_volume},adelay={delay}|{delay},apad,atrim=duration={total}[fx{i}]')
             audio_inputs.append(f'[fx{i}]')
         scene_offset+=scene.duration
     audio_label='[voice]'
