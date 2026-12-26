@@ -2,7 +2,7 @@
 
 ## Intended creator workflow
 1. Enter a documentary/Shorts topic and target duration.
-2. Research claims and draft narration with source references.
+2. Collect source details, evidence excerpts, and claims in the research desk; review each claim and draft narration with source references. The desk structures creator-supplied evidence but does not fetch or independently verify sources.
 3. Segment narration into scenes and generate visual search phrases.
 4. Search real moving footage; inspect preview, duration, creator, source, and license.
 5. Select alternate shots and trim points for each scene.
@@ -21,4 +21,4 @@
 - Validate frame size, frame rate, codecs, duration, and playback before release.
 
 ## Current implementation boundary
-The current foundation includes video search/download, scene review and trimming, neural narration with provider word timings, caption burn-in, background music with fades/ducking, scene-timed sound effects, export decode validation, and a source attribution manifest. Scene title overlays with fade-in/fade-out animation and per-scene cut/fade-from-black transitions, research/script tooling, render progress/cancellation/recovery, broader integration tests, and real Windows playback validation remain release gates.
+The current foundation includes video search/download, scene review and trimming, neural narration with provider word timings, caption burn-in, background music with fades/ducking, scene-timed sound effects, export decode validation, and a source attribution manifest. Scene title overlays with fade-in/fade-out animation and per-scene cut/fade-from-black transitions, automated source retrieval and independent claim verification, render progress/cancellation/recovery, stronger output metadata checks, broader integration tests, and real Windows playback validation remain release gates.
