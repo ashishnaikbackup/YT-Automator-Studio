@@ -57,7 +57,7 @@ def test_job_manager_cancel_marks_job_cancelled(tmp_path, monkeypatch):
 def test_job_manager_marks_orphaned_jobs_interrupted(tmp_path):
     records = tmp_path / "workspace" / "render_jobs"
     records.mkdir(parents=True)
-    (records / "a" * 0 if False else records / ("a" * 32 + ".json")).write_text(
+    (records / ("a" * 32 + ".json")).write_text(
         json.dumps({"id": "a" * 32, "status": "rendering", "progress": 0.3}),
         encoding="utf-8",
     )
