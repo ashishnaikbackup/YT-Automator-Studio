@@ -1,5 +1,7 @@
 import subprocess
 import json
+import tempfile
+import time
 from pathlib import Path
 from .models import Project
 from .captions import build_word_captions
@@ -16,7 +18,7 @@ def ffmpeg_path():
 def _filter_path(path):
     return str(path.resolve()).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
 
-def render_project(project:Project,output:Path):
+def render_project(project:Project,output:Path,progress_callback=None,cancel_event=None):
     missing=[s.id for s in project.scenes if not s.asset or not s.asset.local_path]
     if missing: raise RenderError('Download footage for every scene first: '+', '.join(missing))
     total=sum(s.duration for s in project.scenes)
@@ -74,13 +76,42 @@ def render_project(project:Project,output:Path):
     if caption_count:
         filters.append(f'[vbase]subtitles=filename={_filter_path(caption_file)}[vout]')
         video_label='[vout]'
-    args+=['-filter_complex',';'.join(filters),'-map',video_label,'-map',audio_label,'-t',str(total),'-c:v','libx264','-preset','veryfast','-crf','20','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart','-r',str(project.fps),str(output)]
+    args+=['-filter_complex',';'.join(filters),'-map',video_label,'-map',audio_label,'-t',str(total),'-c:v','libx264','-preset','veryfast','-crf','20','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart','-r',str(project.fps),'-progress','pipe:1','-nostats',str(output)]
     output.parent.mkdir(parents=True,exist_ok=True)
-    proc=subprocess.run(args,capture_output=True,text=True,timeout=1800)
-    if proc.returncode: raise RenderError(proc.stderr[-3000:])
+    if cancel_event is not None and cancel_event.is_set(): raise RenderError('Render cancelled')
+    with tempfile.TemporaryFile(mode='w+t',encoding='utf-8') as error_log:
+        proc=subprocess.Popen(args,stdout=subprocess.PIPE,stderr=error_log,text=True,bufsize=1)
+        started=time.monotonic()
+        try:
+            for line in proc.stdout:
+                if cancel_event is not None and cancel_event.is_set():
+                    proc.terminate()
+                    try: proc.wait(timeout=8)
+                    except subprocess.TimeoutExpired: proc.kill(); proc.wait()
+                    raise RenderError('Render cancelled')
+                if time.monotonic()-started > 1800:
+                    proc.kill(); proc.wait()
+                    raise RenderError('Render timed out after 30 minutes')
+                if '=' in line:
+                    key,value=line.strip().split('=',1)
+                    if key in {'out_time_us','out_time_ms'}:
+                        try:
+                            seconds=int(value)/1_000_000
+                            if progress_callback: progress_callback(min(0.95,max(0.0,seconds/total)),'rendering')
+                        except (ValueError,ZeroDivisionError): pass
+                    elif key=='progress' and value=='end' and progress_callback:
+                        progress_callback(0.96,'validating')
+            code=proc.wait(timeout=30)
+        finally:
+            if proc.poll() is None: proc.kill(); proc.wait()
+        if code:
+            error_log.seek(0); raise RenderError(error_log.read()[-3000:])
     if not output.is_file() or output.stat().st_size < 1024: raise RenderError('Rendered file is missing or unexpectedly small')
+    if cancel_event is not None and cancel_event.is_set(): output.unlink(missing_ok=True); raise RenderError('Render cancelled')
     verify=subprocess.run([ffmpeg_path(),'-v','error','-i',str(output),'-f','null','-'],capture_output=True,text=True,timeout=600)
     if verify.returncode: raise RenderError('Export decode validation failed: '+verify.stderr[-2000:])
+    if progress_callback: progress_callback(0.99,'writing_manifest')
     manifest=output.with_suffix('.sources.json')
     manifest.write_text(json.dumps({'project_title':project.title,'output':output.name,'assets':[{'scene_id':scene.id,'title':scene.asset.title,'provider':scene.asset.provider,'provider_id':scene.asset.provider_id,'source_url':scene.asset.page_url,'creator':scene.asset.creator,'license_name':scene.asset.license_name,'license_url':scene.asset.license_url} for scene in project.scenes]},indent=2,ensure_ascii=False),encoding='utf-8')
+    if progress_callback: progress_callback(1.0,'complete')
     return {'path':str(output),'width':1080,'height':1920,'fps':project.fps,'video_codec':'h264','audio':'narration, timed sound effects and optional ducked background music','duration':total,'word_caption_events':caption_count,'caption_file':str(caption_file),'source_manifest':str(manifest),'decode_validation':'passed'}
