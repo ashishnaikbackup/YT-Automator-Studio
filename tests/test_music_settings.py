@@ -79,3 +79,20 @@ def test_scene_title_overlay_is_optional_and_limited():
             "id": "scene-1", "visual_query": "ocean", "duration": 5,
             "title_overlay": "x" * 81,
         }])
+
+
+def test_scene_transition_defaults_to_cut_and_accepts_fade():
+    assert base_project().scenes[0].transition_in == "cut"
+    project = base_project(scenes=[{
+        "id": "scene-1", "visual_query": "ocean", "duration": 5,
+        "transition_in": "fade",
+    }])
+    assert project.scenes[0].transition_in == "fade"
+
+
+def test_scene_transition_rejects_unknown_values():
+    with pytest.raises(ValidationError):
+        base_project(scenes=[{
+            "id": "scene-1", "visual_query": "ocean", "duration": 5,
+            "transition_in": "wipe",
+        }])
