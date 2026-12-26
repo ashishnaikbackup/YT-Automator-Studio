@@ -7,6 +7,7 @@ from .providers import PixabayVideos,CommonsVideos,ProviderError
 from .media import download_asset,safe_name,probe
 from .narration import generate_narration,NarrationError,VOICES
 from .render import render_project,RenderError
+from .research import ResearchBrief,build_research_plan
 
 def register_routes(app):
     def cfg(): return app.extensions['studio_settings']
@@ -77,6 +78,12 @@ def register_routes(app):
             return jsonify(asset=asset.model_dump(),probe=details)
         except Exception as e:
             dest.unlink(missing_ok=True); return jsonify(error=str(e)),422
+    @app.post('/api/research/plan')
+    def research_plan():
+        d=request.get_json(silent=True) or {}
+        try: brief=ResearchBrief.model_validate(d)
+        except ValidationError as e: return jsonify(error=e.errors(include_url=False)),400
+        return jsonify(plan=build_research_plan(brief))
     @app.post('/api/project/render')
     def render():
         d=request.get_json(silent=True) or {}
