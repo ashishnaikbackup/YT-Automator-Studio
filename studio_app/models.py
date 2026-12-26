@@ -20,6 +20,7 @@ class Scene(BaseModel):
     narration_audio_path: str|None=None
     narration_words_path: str|None=None
     visual_query: str
+    title_overlay: str=Field(default='',max_length=80)
     duration: float=Field(gt=0,le=30)
     trim_start: float=Field(default=0,ge=0)
     trim_end: float|None=Field(default=None,gt=0)
