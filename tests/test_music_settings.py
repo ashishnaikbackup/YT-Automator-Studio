@@ -53,3 +53,19 @@ def test_scene_sound_effect_defaults_and_bounds():
             "id": "scene-1", "visual_query": "ocean", "duration": 5,
             "sound_effect_volume": 1.2,
         }])
+
+
+def test_sound_effect_offset_must_fit_inside_scene():
+    with pytest.raises(ValidationError):
+        base_project(scenes=[{
+            "id": "scene-1", "visual_query": "ocean", "duration": 5,
+            "sound_effect_offset": 5,
+        }])
+
+
+def test_sound_effect_offset_is_checked_against_trimmed_scene_duration():
+    with pytest.raises(ValidationError):
+        base_project(scenes=[{
+            "id": "scene-1", "visual_query": "ocean", "duration": 10,
+            "trim_start": 2, "trim_end": 6, "sound_effect_offset": 4,
+        }])
