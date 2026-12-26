@@ -21,4 +21,4 @@
 - Validate frame size, frame rate, codecs, duration, and playback before release.
 
 ## Current implementation boundary
-The current foundation includes video search/download, scene review and trimming, neural narration with provider word timings, caption burn-in, background music with fades/ducking, scene-timed sound effects, export decode validation, and a source attribution manifest. Scene title overlays with fade-in/fade-out animation; transitions, research/script tooling, render progress/cancellation/recovery, broader integration tests, and real Windows playback validation remain release gates.
+The current foundation includes video search/download, scene review and trimming, neural narration with provider word timings, caption burn-in, background music with fades/ducking, scene-timed sound effects, export decode validation, and a source attribution manifest. Scene title overlays with fade-in/fade-out animation and per-scene cut/fade-from-black transitions, research/script tooling, render progress/cancellation/recovery, broader integration tests, and real Windows playback validation remain release gates.
