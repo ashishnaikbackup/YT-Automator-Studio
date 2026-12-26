@@ -17,7 +17,7 @@ def build_word_captions(scenes, output: Path):
     events=[]
     offset=0.0
     for scene in scenes:
-        if scene.title_overlay.strip():
+        if getattr(scene, 'title_overlay', '').strip():
             title_text=_safe_word(scene.title_overlay.strip())
             title_end=max(0.25,float(scene.duration)-0.15)
             events.append(f"Dialogue: 1,{_ass_time(offset)},{_ass_time(offset+title_end)},Title,,0,0,0,,{{\\fad(220,180)}}{title_text}")
