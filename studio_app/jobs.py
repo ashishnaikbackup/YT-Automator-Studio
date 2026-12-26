@@ -90,9 +90,13 @@ class RenderJobManager:
         except RenderError as exc:
             status = "cancelled" if "cancelled" in str(exc).lower() or cancel_event.is_set() else "failed"
             output.unlink(missing_ok=True)
+            output.with_suffix('.sources.json').unlink(missing_ok=True)
+            output.with_suffix('.captions.ass').unlink(missing_ok=True)
             self._update(job_id, status=status, phase=status, error=str(exc))
         except Exception as exc:
             output.unlink(missing_ok=True)
+            output.with_suffix('.sources.json').unlink(missing_ok=True)
+            output.with_suffix('.captions.ass').unlink(missing_ok=True)
             self._update(job_id, status="failed", phase="failed", error=str(exc))
 
     def get(self, job_id):
