@@ -35,6 +35,8 @@ class Scene(BaseModel):
             selected_duration=self.trim_end-self.trim_start
             if selected_duration > 30: raise ValueError('Selected clip duration cannot exceed 30 seconds')
             self.duration=selected_duration
+        if self.sound_effect_offset >= self.duration:
+            raise ValueError('Sound effect offset must be shorter than the scene duration')
         return self
 
 class Project(BaseModel):
