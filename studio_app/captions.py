@@ -17,6 +17,10 @@ def build_word_captions(scenes, output: Path):
     events=[]
     offset=0.0
     for scene in scenes:
+        if scene.title_overlay.strip():
+            title_text=_safe_word(scene.title_overlay.strip())
+            title_end=max(0.25,float(scene.duration)-0.15)
+            events.append(f"Dialogue: 1,{_ass_time(offset)},{_ass_time(offset+title_end)},Title,,0,0,0,,{{\\fad(220,180)}}{title_text}")
         timing_path=scene.narration_words_path
         if timing_path:
             words=json.loads(Path(timing_path).read_text(encoding="utf-8"))
@@ -45,6 +49,7 @@ ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Default,Arial,64,&H00FFFFFF,&H0000D7FF,&H00101010,&H80000000,-1,0,0,0,100,100,0,0,1,4,1,2,90,90,220,1
+Style: Title,Arial,78,&H00FFFFFF,&H0000D7FF,&H00101010,&H90000000,-1,0,0,0,100,100,1,0,3,2,2,8,100,100,260,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
