@@ -119,7 +119,7 @@ def render_project(project:Project,output:Path,progress_callback=None,cancel_eve
     if not audio_line or 'aac' not in audio_line.lower():
         raise RenderError('Export metadata validation failed: expected AAC audio')
     import re
-    duration_match=re.search(r'Duration: (\\d+):(\\d+):(\\d+(?:\\.\\d+)?)',metadata_text)
+    duration_match=re.search(r'Duration: (\d+):(\d+):(\d+(?:\.\d+)?)',metadata_text)
     if not duration_match:
         raise RenderError('Export metadata validation failed: duration is unavailable')
     actual_duration=int(duration_match.group(1))*3600+int(duration_match.group(2))*60+float(duration_match.group(3))
