@@ -105,10 +105,18 @@ def register_routes(app):
             if scene.narration_audio_path:
                 a=Path(scene.narration_audio_path).resolve()
                 if narration_root not in a.parents or not a.is_file(): return jsonify(error='Narration file is outside the local narration library'),400
-        name=uuid.uuid4().hex[:12]+'_short.mp4'; out=cfg().exports/name
-        try: meta=render_project(project,out); return jsonify(status='complete',download_url='/api/exports/'+name,manifest_download_url='/api/exports/'+out.with_suffix('.sources.json').name,metadata=meta)
-        except RenderError as e: return jsonify(error=str(e)),400
-        except Exception as e: return jsonify(error=str(e)),500
+        job=app.extensions['render_jobs'].start(project)
+        return jsonify(job),202
+    @app.get('/api/render/<job_id>')
+    def render_status(job_id):
+        if len(job_id)!=32 or any(ch not in '0123456789abcdef' for ch in job_id): return jsonify(error='Invalid job id'),400
+        job=app.extensions['render_jobs'].get(job_id)
+        return jsonify(job) if job else (jsonify(error='Render job not found'),404)
+    @app.post('/api/render/<job_id>/cancel')
+    def cancel_render(job_id):
+        if len(job_id)!=32 or any(ch not in '0123456789abcdef' for ch in job_id): return jsonify(error='Invalid job id'),400
+        job=app.extensions['render_jobs'].cancel(job_id)
+        return jsonify(job) if job else (jsonify(error='Render job not found'),404)
     @app.get('/api/exports/<name>')
     def export(name):
         if Path(name).name!=name: return jsonify(error='Invalid name'),400
