@@ -110,8 +110,23 @@ def render_project(project:Project,output:Path,progress_callback=None,cancel_eve
     if cancel_event is not None and cancel_event.is_set(): output.unlink(missing_ok=True); raise RenderError('Render cancelled')
     verify=subprocess.run([ffmpeg_path(),'-v','error','-i',str(output),'-f','null','-'],capture_output=True,text=True,timeout=600)
     if verify.returncode: raise RenderError('Export decode validation failed: '+verify.stderr[-2000:])
+    probe_result=subprocess.run([ffmpeg_path(),'-hide_banner','-i',str(output)],capture_output=True,text=True,timeout=30)
+    metadata_text=probe_result.stderr
+    video_line=next((line.strip() for line in metadata_text.splitlines() if 'Video:' in line),None)
+    audio_line=next((line.strip() for line in metadata_text.splitlines() if 'Audio:' in line),None)
+    if not video_line or 'h264' not in video_line.lower() or '1080x1920' not in video_line:
+        raise RenderError('Export metadata validation failed: expected H.264 video at 1080x1920')
+    if not audio_line or 'aac' not in audio_line.lower():
+        raise RenderError('Export metadata validation failed: expected AAC audio')
+    import re
+    duration_match=re.search(r'Duration: (\\d+):(\\d+):(\\d+(?:\\.\\d+)?)',metadata_text)
+    if not duration_match:
+        raise RenderError('Export metadata validation failed: duration is unavailable')
+    actual_duration=int(duration_match.group(1))*3600+int(duration_match.group(2))*60+float(duration_match.group(3))
+    if abs(actual_duration-total)>max(0.75,total*0.02):
+        raise RenderError(f'Export duration mismatch: expected about {total:.2f}s, got {actual_duration:.2f}s')
     if progress_callback: progress_callback(0.99,'writing_manifest')
     manifest=output.with_suffix('.sources.json')
     manifest.write_text(json.dumps({'project_title':project.title,'output':output.name,'assets':[{'scene_id':scene.id,'title':scene.asset.title,'provider':scene.asset.provider,'provider_id':scene.asset.provider_id,'source_url':scene.asset.page_url,'creator':scene.asset.creator,'license_name':scene.asset.license_name,'license_url':scene.asset.license_url} for scene in project.scenes]},indent=2,ensure_ascii=False),encoding='utf-8')
     if progress_callback: progress_callback(1.0,'complete')
-    return {'path':str(output),'width':1080,'height':1920,'fps':project.fps,'video_codec':'h264','audio':'narration, timed sound effects and optional ducked background music','duration':total,'word_caption_events':caption_count,'caption_file':str(caption_file),'source_manifest':str(manifest),'decode_validation':'passed'}
+    return {'path':str(output),'width':1080,'height':1920,'fps':project.fps,'video_codec':'h264','audio':'narration, timed sound effects and optional ducked background music','duration':total,'word_caption_events':caption_count,'caption_file':str(caption_file),'source_manifest':str(manifest),'decode_validation':'passed','metadata_validation':'passed','actual_duration':actual_duration,'video_stream':video_line,'audio_stream':audio_line}
