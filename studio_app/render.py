@@ -2,6 +2,7 @@ import subprocess
 import json
 import tempfile
 import time
+import threading
 from pathlib import Path
 from .models import Project
 from .captions import build_word_captions
@@ -80,10 +81,21 @@ def render_project(project:Project,output:Path,progress_callback=None,cancel_eve
     output.parent.mkdir(parents=True,exist_ok=True)
     if cancel_event is not None and cancel_event.is_set(): raise RenderError('Render cancelled')
     with tempfile.TemporaryFile(mode='w+t',encoding='utf-8') as error_log:
+        import queue
+        progress_lines=queue.Queue()
         proc=subprocess.Popen(args,stdout=subprocess.PIPE,stderr=error_log,text=True,bufsize=1)
+        def read_progress():
+            try:
+                for item in proc.stdout:
+                    progress_lines.put(item)
+            finally:
+                progress_lines.put(None)
+        reader=threading.Thread(target=read_progress,name='ffmpeg-progress-reader',daemon=True)
+        reader.start()
         started=time.monotonic()
+        finished=False
         try:
-            for line in proc.stdout:
+            while not finished:
                 if cancel_event is not None and cancel_event.is_set():
                     proc.terminate()
                     try: proc.wait(timeout=8)
@@ -92,6 +104,15 @@ def render_project(project:Project,output:Path,progress_callback=None,cancel_eve
                 if time.monotonic()-started > 1800:
                     proc.kill(); proc.wait()
                     raise RenderError('Render timed out after 30 minutes')
+                try:
+                    line=progress_lines.get(timeout=0.2)
+                except queue.Empty:
+                    if proc.poll() is not None:
+                        finished=True
+                    continue
+                if line is None:
+                    finished=True
+                    continue
                 if '=' in line:
                     key,value=line.strip().split('=',1)
                     if key in {'out_time_us','out_time_ms'}:
@@ -103,7 +124,11 @@ def render_project(project:Project,output:Path,progress_callback=None,cancel_eve
                         progress_callback(0.96,'validating')
             code=proc.wait(timeout=30)
         finally:
-            if proc.poll() is None: proc.kill(); proc.wait()
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+            if proc.stdout:
+                proc.stdout.close()
         if code:
             error_log.seek(0); raise RenderError(error_log.read()[-3000:])
     if not output.is_file() or output.stat().st_size < 1024: raise RenderError('Rendered file is missing or unexpectedly small')
