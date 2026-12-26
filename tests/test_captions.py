@@ -33,7 +33,7 @@ def test_scene_title_overlay_is_emitted_with_fade_tags(tmp_path):
     rendered = output.read_text(encoding="utf-8")
     assert count == 1
     assert "Style: Title" in rendered
-    assert r"{\\fad(220,180)}A clear title" in rendered
+    assert r"{\fad(220,180)}A clear title" in rendered
 
 
 def test_scene_without_title_overlay_remains_supported(tmp_path):
